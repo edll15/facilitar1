@@ -13,6 +13,8 @@ header{background:var(--primary);color:var(--white);padding:1rem 5%;display:flex
 @media(max-width:1200px){.category-grid,.provas-grid{grid-template-columns:repeat(2,minmax(260px,1fr))}}@media(max-width:850px){.home-cards,.category-grid,.provas-grid{grid-template-columns:1fr}.section-head{flex-direction:column}.btn-back{width:100%;text-align:center}.page{padding:1.2rem 4%}}@media(max-width:560px){.anos-grid{grid-template-columns:repeat(3,1fr)}}
 .btn-copy-q{background:#edf6f0;color:var(--primary);border:1px solid var(--secondary);padding:.45rem .75rem;border-radius:8px;cursor:pointer;font-size:.82rem;font-weight:800;white-space:nowrap}.btn-copy-q:hover{background:#d8f3dc}.badge-anulada{background:#fff3cd;color:#8a5a00;border:1px solid #f0c36d;border-radius:999px;padding:.45rem .75rem;font-size:.82rem;font-weight:900;white-space:nowrap}.q-actions{display:flex;gap:.5rem;align-items:center;justify-content:flex-end}@media(max-width:560px){.q-header{flex-direction:column}.q-actions{justify-content:flex-start}}
 
+.resposta-curta-box{margin:1rem 0}.resposta-curta-textarea{width:100%;min-height:90px;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:8px;padding:10px;font-size:15px;line-height:1.45;resize:vertical;background:#fff;font-family:inherit;color:var(--text)}.resposta-curta-gabarito{display:none;margin-top:.8rem;padding:.9rem 1rem;border:1px solid #d8f3dc;background:#f4fbf7;border-radius:8px;line-height:1.45;color:var(--primary)}
+
 /* Ajustes de renderização das questões/imagens sem mudar o design */
 .q-text{font-weight:500;font-size:1.05rem;line-height:1.5;white-space:normal;overflow-wrap:anywhere;margin-bottom:.8rem}.q-text:empty{display:none}.q-img:empty{display:none}.q-img{display:block;text-align:center;margin:1rem 0}.q-img img{width:auto;max-width:min(100%,840px);max-height:760px;height:auto;object-fit:contain;border-radius:8px;border:1px solid #ddd;background:#fff;margin:.75rem auto;display:block}.opt-img{display:block;text-align:center;margin:.8rem 0 .2rem}.opt-img img{width:auto;max-width:min(100%,680px);max-height:520px;height:auto;object-fit:contain;border:1px solid #ddd;border-radius:8px;background:white;display:block;margin:.4rem auto}.img-error-msg{padding:.75rem;margin:.4rem auto;border:1px solid #f0c36d;background:#fff8e1;color:#6b4e00;border-radius:8px;font-size:.88rem;text-align:left;max-width:840px}.question-card{overflow:hidden}.opt-list label{line-height:1.45;overflow-wrap:anywhere}.q-header span{line-height:1.35}
 
@@ -101,7 +103,7 @@ const arquivosFallback=new Set([
   'usp-sp-2022.json','usp-sp-2023.json','usp-sp-2024.json','usp-sp-2025.json','usp-sp-2026.json',
   'iamspe-2022.json','iamspe-2023.json','iamspe-2024.json','iamspe-2025.json','iamspe-2026.json',
   'sus-sp-2022.json','sus-sp-2023.json','sus-sp-2024.json','sus-sp-2025.json','sus-sp-2026.json',
-  'usp-rp-2026.json','hiae-2026.json','hiae-2025.json','hiae-2024.json','hiae-2023.json','hiae-2022.json','enamed-e-enare-2026.json','enamed-e-enare-2025.json',
+  'usp-rp-2026.json','unicamp-2026.json','hiae-2026.json','hiae-2025.json','hiae-2024.json','hiae-2023.json','hiae-2022.json','enamed-e-enare-2026.json','enamed-e-enare-2025.json',
   'enamed-e-enare-2024.json','enamed-e-enare-2023.json', 'enamed-e-enare-2022.json','santa-casa-sp-2026.json','santa-casa-sp-2025.json'
 ]);
 
@@ -425,6 +427,22 @@ function getAlternativas(q){
   const obj={};getAlternativasDetalhadas(q).forEach(a=>obj[a.letra]=a.texto);return obj;
 }
 
+function questaoRespostaCurta(q,alts){
+  const lista=alts||getAlternativasDetalhadas(q);
+  const tipo=String(q.tipo||q.modelo||q.formato||'').toLowerCase();
+  if(q.respostaCurta===true||q.caixaTexto===true||q.discursiva===true)return true;
+  if(tipo.includes('resposta curta')||tipo.includes('curta')||tipo.includes('discurs'))return true;
+  return lista.length===0;
+}
+function getRespostaCurtaGabarito(q){
+  return String(q.gabarito??q.resposta??q.correta??q.answer??q.correctAnswer??q.resposta_correta??'').trim();
+}
+function renderCaixaRespostaCurta(q,index){
+  const num=q.numero||index+1;
+  const altura=Math.max(70,Math.min(260,Number(q.alturaResposta||90)||90));
+  return `<div class="resposta-curta-box"><textarea class="resposta-curta-textarea" aria-label="Resposta da questão ${escapeHtml(num)}" placeholder="Digite sua resposta aqui..." style="min-height:${altura}px"></textarea><div class="resposta-curta-gabarito" id="g-questao-${index}"></div></div>`;
+}
+
 function normalizarGabarito(valor){
   if(Array.isArray(valor))valor=valor.join(',');
   valor=String(valor??'').trim().toUpperCase();
@@ -529,7 +547,9 @@ function getImagens(q){
 
 function cardQuestao(q,index){
   const alts=getAlternativasDetalhadas(q);
+  const respostaCurta=questaoRespostaCurta(q,alts);
   const id=String(q.docId||q.id||('questao-'+index)).replace(/[^a-zA-Z0-9_-]/g,'-');
+  const idGab='g-'+id;
   const anulada=questaoAnulada(q);
   const disciplina=getDisciplina(q);
   const imagens=getImagens(q);
@@ -543,8 +563,8 @@ function cardQuestao(q,index){
     </div>
     <div class="q-text">${textoHtml}</div>
     ${imagens.length?`<div class="q-img">${imagens.map(img=>renderImagemQuestao(img,num)).join('')}</div>`:''}
-    <ul class="opt-list">${alts.map(a=>`<li><label id="l-${id}-${a.letra}"><input type="radio" name="r-${id}" value="${a.letra}"> ${a.letra}) ${formatarTexto(a.texto||'')}${a.imagens.length?`<span class="opt-img">${a.imagens.map(img=>renderImagemQuestao(img,num)).join('')}</span>`:''}</label></li>`).join('')}</ul>
-    <button class="btn-add" id="btn-${id}" onclick="corrigir('${id}',${index})">${anulada?'Confirmar leitura da questão anulada':'Confirmar Resposta'}</button>
+    ${respostaCurta?`<div class="resposta-curta-box"><textarea class="resposta-curta-textarea" aria-label="Resposta da questão ${escapeHtml(num)}" placeholder="Digite sua resposta aqui..." style="min-height:${Math.max(70,Math.min(260,Number(q.alturaResposta||90)||90))}px"></textarea><div class="resposta-curta-gabarito" id="${idGab}"></div></div>`:`<ul class="opt-list">${alts.map(a=>`<li><label id="l-${id}-${a.letra}"><input type="radio" name="r-${id}" value="${a.letra}"> ${a.letra}) ${formatarTexto(a.texto||'')}${a.imagens.length?`<span class="opt-img">${a.imagens.map(img=>renderImagemQuestao(img,num)).join('')}</span>`:''}</label></li>`).join('')}</ul>`}
+    <button class="btn-add" id="btn-${id}" onclick="${respostaCurta?`mostrarGabaritoRespostaCurta('${id}',${index})`:`corrigir('${id}',${index})`}">${respostaCurta?'Mostrar Gabarito':(anulada?'Confirmar leitura da questão anulada':'Confirmar Resposta')}</button>
   </div>`;
 }
 
@@ -587,6 +607,18 @@ function copiarQuestaoPorIndice(index){
   else copiarQuestaoFallback(texto);
 }
 function copiarQuestaoFallback(texto){const area=document.createElement('textarea');area.value=texto;document.body.appendChild(area);area.select();document.execCommand('copy');document.body.removeChild(area);alert('📋 Questão copiada com sucesso!')}
+
+function mostrarGabaritoRespostaCurta(id,index){
+  const q=questoesProva[index]||{};
+  const gab=getRespostaCurtaGabarito(q);
+  const box=document.getElementById('g-'+id);
+  if(box){
+    box.innerHTML=gab?'<strong>Gabarito:</strong> '+formatarTexto(gab):'<strong>Gabarito:</strong> não encontrado no JSON.';
+    box.style.display='block';
+  }
+  const btn=document.getElementById(`btn-${id}`);
+  if(btn){btn.disabled=true;btn.innerText='Gabarito exibido';btn.style.background='#666';}
+}
 
 function corrigir(id,index){
   const q=questoesProva[index]||{};
